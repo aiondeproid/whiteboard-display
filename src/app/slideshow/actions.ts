@@ -4,8 +4,9 @@ import { supabaseAdmin } from "@/lib/supabase-admin";
 import { getDepartmentsWithDocuments } from "@/lib/documents";
 import type { Slide } from "@/lib/types";
 
-// 1資料の表示時間（30秒）より長くしておく。pdf.js は表示中にページ範囲を取り直すことがある。
-const SIGNED_URL_EXPIRES_IN_SECONDS = 15 * 60;
+// 1資料の表示時間（1ページ20秒 × ページ数）より長くしておく。60分で180ページ分。
+// pdf.js は表示中にページ範囲を取り直すことがある。
+const SIGNED_URL_EXPIRES_IN_SECONDS = 60 * 60;
 
 // fromId の次（direction = -1 なら前）の資料を返す。末尾の次は先頭、先頭の前は末尾に回る。
 // fromId が null・既に表示対象外なら、次は先頭から、前は末尾から。

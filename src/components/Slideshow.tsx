@@ -10,8 +10,10 @@ import type { Slide } from "@/lib/types";
 import "@/lib/pdf-worker";
 import { useFullscreen } from "@/lib/use-fullscreen";
 
-// 1資料あたりの表示時間。複数ページの資料はこの時間をページ数で等分してめくる。
-const SLIDE_MS = 30 * 1000;
+// 1ページあたりの表示時間。資料全体の表示時間はこの時間 × ページ数になる。
+const PAGE_MS = 20 * 1000;
+// PDF の読み込みがこの時間内に終わらなければ次の資料へ送る。
+const LOAD_TIMEOUT_MS = 60 * 1000;
 // 資料が無い・取得に失敗したときに取り直すまでの間隔。
 const RETRY_MS = 60 * 1000;
 // PDF が開けなかった資料は表示時間の終わりを待たずに次へ送る。
@@ -72,7 +74,8 @@ export default function Slideshow() {
         setNumPages(undefined);
         setStatus("ready");
         setStartedAt(fetchedAt);
-        scheduleAt(fetchedAt + SLIDE_MS);
+        // ページ数が分かるまでの仮の期限。読み込み完了時に handlePdfLoad で決め直す。
+        scheduleAt(fetchedAt + LOAD_TIMEOUT_MS);
       } else {
         setSlide(null);
         setStatus("empty");
@@ -90,6 +93,15 @@ export default function Slideshow() {
     }
   }, [scheduleAt]);
 
+  // 読み込みにかかった時間で1ページ目が短くならないよう、表示時間は読み込み完了から数える。
+  const handlePdfLoad = useCallback((loadedPages: number) => {
+    const loadedAt = Date.now();
+    setNumPages(loadedPages);
+    setNow(loadedAt);
+    setStartedAt(loadedAt);
+    scheduleAt(loadedAt + PAGE_MS * loadedPages);
+  }, [scheduleAt]);
+
   useEffect(() => {
     const timer = setInterval(() => {
       const time = Date.now();
@@ -99,7 +111,7 @@ export default function Slideshow() {
     return () => clearInterval(timer);
   }, [advance]);
 
-  // 手動送り。送った資料からまた30秒のタイマーが始まる。
+  // 手動送り。送った資料の1ページ目からタイマーが始まる。
   // キーボード（矢印・PageUp/PageDown・スペース）でも、プレゼンのリモコンのように送れる。
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -128,9 +140,10 @@ export default function Slideshow() {
 
   const elapsed = Math.max(0, now - startedAt);
   const pageNumber = numPages
-    ? Math.min(numPages, Math.floor(elapsed / (SLIDE_MS / numPages)) + 1)
+    ? Math.min(numPages, Math.floor(elapsed / PAGE_MS) + 1)
     : 1;
   const remaining = deadline - now;
+  const progress = numPages ? Math.min(1, elapsed / (PAGE_MS * numPages)) : 0;
 
   // ページ全体が画面に収まる幅（PdfViewer の scale=1 と同じ考え方）。
   const fitWidth =
@@ -203,7 +216,9 @@ export default function Slideshow() {
                   ページ {pageNumber} / {numPages}
                 </span>
               )}
-              <span className="tabular-nums">次まで {formatRemaining(remaining)}</span>
+              {numPages && (
+                <span className="tabular-nums">次まで {formatRemaining(remaining)}</span>
+              )}
             </>
           )}
           <button
@@ -261,7 +276,7 @@ export default function Slideshow() {
           <Document
             key={slide.id}
             file={slide.url}
-            onLoadSuccess={({ numPages }) => setNumPages(numPages)}
+            onLoadSuccess={({ numPages }) => handlePdfLoad(numPages)}
             onLoadError={() =>
               scheduleAt(Math.min(deadlineRef.current, Date.now() + PDF_ERROR_SKIP_MS))
             }
@@ -293,7 +308,7 @@ export default function Slideshow() {
         >
           <div
             className="h-full bg-zinc-500 transition-[width] duration-1000 ease-linear"
-            style={{ width: `${Math.min(100, (elapsed / SLIDE_MS) * 100)}%` }}
+            style={{ width: `${progress * 100}%` }}
           />
         </div>
       )}
