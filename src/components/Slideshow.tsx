@@ -11,10 +11,10 @@ import "@/lib/pdf-worker";
 import { useFullscreen } from "@/lib/use-fullscreen";
 
 // 1資料あたりの表示時間。複数ページの資料はこの時間をページ数で等分してめくる。
-const SLIDE_MS = 10 * 60 * 1000;
+const SLIDE_MS = 30 * 1000;
 // 資料が無い・取得に失敗したときに取り直すまでの間隔。
 const RETRY_MS = 60 * 1000;
-// PDF が開けなかった資料は10分待たずに次へ送る。
+// PDF が開けなかった資料は表示時間の終わりを待たずに次へ送る。
 const PDF_ERROR_SKIP_MS = 10 * 1000;
 
 type Status = "loading" | "ready" | "empty" | "error";
@@ -99,7 +99,7 @@ export default function Slideshow() {
     return () => clearInterval(timer);
   }, [advance]);
 
-  // 手動送り。送った資料からまた10分のタイマーが始まる。
+  // 手動送り。送った資料からまた30秒のタイマーが始まる。
   // キーボード（矢印・PageUp/PageDown・スペース）でも、プレゼンのリモコンのように送れる。
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
